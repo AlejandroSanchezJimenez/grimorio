@@ -33,6 +33,22 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Restore firebase_options.dart from secret
+        env:
+          FIREBASE_OPTIONS_DART: ${{ secrets.FIREBASE_OPTIONS_DART }}
+        run: |
+          if [ -n "$FIREBASE_OPTIONS_DART" ]; then
+            printf '%s' "$FIREBASE_OPTIONS_DART" > lib/firebase_options.dart
+          else
+            echo "FIREBASE_OPTIONS_DART secret not set; generating stub for CI checks."
+            cat << 'EOF' > lib/firebase_options.dart
+          import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
+          class DefaultFirebaseOptions {
+            static FirebaseOptions get currentPlatform => throw UnsupportedError('Firebase not configured');
+          }
+          EOF
+          fi
+
       - name: Analyze code
         run: flutter analyze
 
