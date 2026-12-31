@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "142716850928",
+    "project_id": "grimorio-f9153",
+    "storage_bucket": "grimorio-f9153.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:142716850928:android:6a57e5616d20ebe258a835",
+        "android_client_info": {
+          "package_name": "com.roleamos.roleamos"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC-r60qJDTSJleD_cCNJUy-Y7XJgGAzSv8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
