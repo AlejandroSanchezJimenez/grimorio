@@ -173,7 +173,11 @@ class CharacterPortrait extends StatelessWidget {
                   ? Image.network(
                       portraitUrl.trim(),
                       fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => _fallbackCrest(),
+                      gaplessPlayback: true,
+                      errorBuilder: (_, error, _) {
+                        debugPrint('Error cargando retrato: $error');
+                        return _fallbackCrest();
+                      },
                       loadingBuilder: (context, child, progress) {
                         if (progress == null) return child;
                         return const Center(
