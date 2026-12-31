@@ -138,16 +138,6 @@ class AuthRepository {
     );
   }
 
-  Future<void> signInAsGuestDemo() async {
-    _localUser = const AppUser(
-      uid: 'local-guest',
-      email: 'invitado@volkrum.local',
-      displayName: 'Superviviente Invitado',
-      isLocalDemo: true,
-    );
-    _localUserController.add(_localUser);
-  }
-
   Future<void> signOut() async {
     _localUser = null;
     _localUserController.add(null);

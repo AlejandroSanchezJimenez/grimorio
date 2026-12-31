@@ -310,18 +310,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           icon: const Icon(Icons.g_mobiledata, size: 24),
                           label: const Text('Continuar con Google'),
                         ),
-                        if (!FirebaseBootstrap.isReady) ...[
-                          const SizedBox(height: 8),
-                          TextButton.icon(
-                            onPressed: _loading
-                                ? null
-                                : () => ref
-                                    .read(authRepositoryProvider)
-                                    .signInAsGuestDemo(),
-                            icon: const Icon(Icons.explore_outlined),
-                            label: const Text('Entrar como Invitado (Demo)'),
-                          ),
-                        ],
                         const Divider(height: 22),
                         TextButton(
                           onPressed: () => setState(() {
