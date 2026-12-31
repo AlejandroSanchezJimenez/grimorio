@@ -312,6 +312,20 @@ class CampaignRepository {
         .doc(roll.id)
         .set(roll.toMap());
   }
+
+  Future<void> clearRolls(String campaignId) async {
+    if (!FirebaseBootstrap.isReady || campaignId.startsWith('local-')) {
+      _localRolls[campaignId] = [];
+      _localController.add(null);
+      return;
+    }
+
+    final snap =
+        await _campaignsRef.doc(campaignId).collection('rolls').get();
+    for (final doc in snap.docs) {
+      await doc.reference.delete();
+    }
+  }
 }
 
 final campaignRepositoryProvider = Provider<CampaignRepository>((ref) {

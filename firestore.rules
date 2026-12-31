@@ -34,7 +34,7 @@ service cloud.firestore {
       }
 
       match /rolls/{rollId} {
-        allow read, create: if request.auth != null &&
+        allow read, create, delete: if request.auth != null &&
           request.auth.uid in get(/databases/$(database)/documents/campaigns/$(campaignId)).data.memberUids;
       }
     }

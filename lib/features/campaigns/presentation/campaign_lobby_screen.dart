@@ -30,6 +30,7 @@ class _CampaignLobbyScreenState extends ConsumerState<CampaignLobbyScreen> {
   final _roller = DiceRoller();
   final _exprCtrl = TextEditingController(text: '1d20');
   final _labelCtrl = TextEditingController(text: 'Tirada de campaña');
+  String _selectedDie = '1d20';
   static const _uuid = Uuid();
 
   @override
@@ -141,79 +142,121 @@ class _CampaignLobbyScreenState extends ConsumerState<CampaignLobbyScreen> {
               builder: (context, constraints) {
                 final isWide = constraints.maxWidth >= 900;
 
-                final membersCard = _buildMembersCard(
-                  context,
-                  campaign,
-                  user,
-                );
-                final diceCard = _buildSharedDiceCard(
-                  context,
-                  campaign,
-                  user,
+                final headerCard = ParchmentCard(
+                  title: 'Lobby de Mesa · Código ${campaign.inviteCode}',
+                  icon: Icons.castle_outlined,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Chip(
+                        visualDensity: VisualDensity.compact,
+                        avatar: const Icon(
+                          Icons.workspace_premium_outlined,
+                          size: 15,
+                        ),
+                        label: Text('Master: ${campaign.masterName}'),
+                      ),
+                      Chip(
+                        visualDensity: VisualDensity.compact,
+                        avatar: Icon(
+                          campaign.sheetsPublicToAll
+                              ? Icons.visibility_outlined
+                              : Icons.lock_outline,
+                          size: 15,
+                        ),
+                        label: Text(
+                          campaign.sheetsPublicToAll
+                              ? 'Fichas públicas'
+                              : 'Fichas solo Master',
+                        ),
+                      ),
+                      if (user != null)
+                        OutlinedButton.icon(
+                          onPressed: () => _syncMySheet(
+                            context,
+                            campaign,
+                            user.uid,
+                          ),
+                          icon: const Icon(Icons.sync, size: 15),
+                          label: const Text('Sincronizar mi ficha'),
+                        ),
+                    ],
+                  ),
                 );
 
-                return SingleChildScrollView(
-                  padding: const EdgeInsets.all(14),
+                if (isWide) {
+                  // En Web/Tablet ancha: pantalla sin scroll global, cada panel con su propio scroll interno
+                  return Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        headerCard,
+                        const SizedBox(height: 12),
+                        Expanded(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(
+                                flex: 5,
+                                child: _buildMembersCard(
+                                  context,
+                                  campaign,
+                                  user,
+                                  expandList: true,
+                                ),
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                flex: 5,
+                                child: _buildSharedDiceCard(
+                                  context,
+                                  campaign,
+                                  user,
+                                  expandList: true,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
+                // En móvil: altura controlada sin perder de vista el tirador ni las fichas
+                return Padding(
+                  padding: const EdgeInsets.all(12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Cabecera de Campaña
-                      ParchmentCard(
-                        title: 'Lobby de Mesa · Código ${campaign.inviteCode}',
-                        icon: Icons.castle_outlined,
-                        child: Wrap(
-                          spacing: 10,
-                          runSpacing: 8,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Chip(
-                              avatar: const Icon(
-                                Icons.workspace_premium_outlined,
-                                size: 16,
-                              ),
-                              label: Text('Master: ${campaign.masterName}'),
-                            ),
-                            Chip(
-                              avatar: Icon(
-                                campaign.sheetsPublicToAll
-                                    ? Icons.visibility_outlined
-                                    : Icons.lock_outline,
-                                size: 16,
-                              ),
-                              label: Text(
-                                campaign.sheetsPublicToAll
-                                    ? 'Fichas visibles para todos'
-                                    : 'Fichas privadas (solo Master)',
-                              ),
-                            ),
-                            if (user != null)
-                              OutlinedButton.icon(
-                                onPressed: () => _syncMySheet(
-                                  context,
-                                  campaign,
-                                  user.uid,
-                                ),
-                                icon: const Icon(Icons.sync, size: 16),
-                                label: const Text('Sincronizar mi ficha'),
-                              ),
-                          ],
+                      headerCard,
+                      const SizedBox(height: 10),
+                      Expanded(
+                        flex: 5,
+                        child: _buildSharedDiceCard(
+                          context,
+                          campaign,
+                          user,
+                          expandList: true,
                         ),
                       ),
-                      const SizedBox(height: 14),
-                      if (isWide)
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(flex: 5, child: membersCard),
-                            const SizedBox(width: 14),
-                            Expanded(flex: 5, child: diceCard),
-                          ],
-                        )
-                      else ...[
-                        diceCard,
-                        const SizedBox(height: 14),
-                        membersCard,
-                      ],
+                      const SizedBox(height: 10),
+                      Expanded(
+                        flex: 4,
+                        child: _buildMembersCard(
+                          context,
+                          campaign,
+                          user,
+                          expandList: true,
+                        ),
+                      ),
                     ],
                   ),
                 );
@@ -228,69 +271,123 @@ class _CampaignLobbyScreenState extends ConsumerState<CampaignLobbyScreen> {
   Widget _buildMembersCard(
     BuildContext context,
     Campaign campaign,
-    AppUser? user,
-  ) {
+    AppUser? user, {
+    bool expandList = false,
+  }) {
     final members = campaign.members.values.toList();
-    return ParchmentCard(
-      title: 'Aventureros en la Mesa (${members.length})',
-      icon: Icons.groups_outlined,
-      child: Column(
-        children: members.map((m) {
-          final isMemberMaster = m.uid == campaign.masterUid;
-          final canView = user != null && campaign.canViewSheet(user.uid, m.uid);
+    final listView = ListView.builder(
+      itemCount: members.length,
+      itemBuilder: (_, i) {
+        final m = members[i];
+        final isMemberMaster = m.uid == campaign.masterUid;
+        final canView = user != null && campaign.canViewSheet(user.uid, m.uid);
 
-          return Container(
-            margin: const EdgeInsets.only(bottom: 10),
-            decoration: BoxDecoration(
-              color: AppColors.parchmentBg,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: isMemberMaster
-                    ? AppColors.goldBronze
-                    : AppColors.parchmentBorder,
-                width: isMemberMaster ? 1.6 : 1,
-              ),
+        return Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          decoration: BoxDecoration(
+            color: AppColors.parchmentBg,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: isMemberMaster
+                  ? AppColors.goldBronze
+                  : AppColors.parchmentBorder,
+              width: isMemberMaster ? 1.6 : 1,
             ),
-            child: ListTile(
-              leading: CharacterPortrait(portraitUrl: m.portraitUrl, size: 48),
-              title: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      m.characterName,
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
+          ),
+          child: ListTile(
+            dense: true,
+            leading: CharacterPortrait(portraitUrl: m.portraitUrl, size: 42),
+            title: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    m.characterName,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
-                  if (isMemberMaster)
-                    const Icon(
-                      Icons.workspace_premium,
-                      size: 18,
-                      color: AppColors.goldBronze,
-                    ),
-                ],
-              ),
-              subtitle: Text(
-                '${m.displayName} · Nvl ${m.characterLevel} ${m.characterClass}'
-                '${canView ? '\nPG ${m.currentHp}/${m.maxHp} · CA ${m.armorClass}' : '\nFicha privada (solo Master)'}',
-              ),
-              trailing: Icon(
-                canView ? Icons.open_in_new : Icons.lock_outline,
-                color: canView ? AppColors.terracottaDark : AppColors.inkFaint,
-              ),
-              onTap: canView
-                  ? () => _openMemberSheetModal(context, campaign, m)
-                  : () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Esta ficha es privada y solo puede verla el Master.',
-                          ),
-                        ),
-                      );
-                    },
+                ),
+                if (isMemberMaster)
+                  const Icon(
+                    Icons.workspace_premium,
+                    size: 17,
+                    color: AppColors.goldBronze,
+                  ),
+              ],
             ),
-          );
-        }).toList(),
+            subtitle: Text(
+              '${m.displayName} · Nvl ${m.characterLevel} ${m.characterClass}'
+              '${canView ? ' · PG ${m.currentHp}/${m.maxHp} · CA ${m.armorClass}' : ' · Privada'}',
+            ),
+            trailing: Icon(
+              canView ? Icons.open_in_new : Icons.lock_outline,
+              size: 18,
+              color: canView ? AppColors.terracottaDark : AppColors.inkFaint,
+            ),
+            onTap: canView
+                ? () => _openMemberSheetModal(context, campaign, m)
+                : () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Esta ficha es privada y solo puede verla el Master.',
+                        ),
+                      ),
+                    );
+                  },
+          ),
+        );
+      },
+    );
+
+    return Container(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppColors.parchmentLight, Color(0xFFF3EBD8)],
+        ),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.goldBronze, width: 1.4),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: const BoxDecoration(
+              color: AppColors.terracottaDark,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(8.5)),
+              border: Border(
+                bottom: BorderSide(color: AppColors.goldLight, width: 1.2),
+              ),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.groups_outlined,
+                  size: 16,
+                  color: AppColors.goldLight,
+                ),
+                const SizedBox(width: 7),
+                Text(
+                  'AVENTUREROS (${members.length})',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: AppColors.parchmentLight,
+                        fontSize: 12.5,
+                        letterSpacing: 1.1,
+                        fontWeight: FontWeight.bold,
+                      ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            flex: expandList ? 1 : 0,
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: listView,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -298,160 +395,248 @@ class _CampaignLobbyScreenState extends ConsumerState<CampaignLobbyScreen> {
   Widget _buildSharedDiceCard(
     BuildContext context,
     Campaign campaign,
-    AppUser? user,
-  ) {
+    AppUser? user, {
+    bool expandList = false,
+  }) {
     final repo = ref.watch(campaignRepositoryProvider);
     final quickDice = ['1d4', '1d6', '1d8', '1d10', '1d12', '1d20', '1d100'];
 
-    return ParchmentCard(
-      title: 'Tirador Común en Vivo',
-      icon: Icons.casino_outlined,
-      accentColor: AppColors.crimsonWax,
+    return Container(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppColors.parchmentLight, Color(0xFFF3EBD8)],
+        ),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.goldBronze, width: 1.4),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (user != null) ...[
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: quickDice.map((d) {
-                return ActionChip(
-                  label: Text(
-                    d,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  onPressed: () => _broadcastDie(
-                    campaign,
-                    user,
-                    label: 'Dado $d',
-                    expression: d,
-                  ),
-                );
-              }).toList(),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: const BoxDecoration(
+              color: AppColors.crimsonWax,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(8.5)),
+              border: Border(
+                bottom: BorderSide(color: AppColors.goldLight, width: 1.2),
+              ),
             ),
-            const SizedBox(height: 10),
-            Row(
+            child: Row(
               children: [
+                const Icon(
+                  Icons.casino_outlined,
+                  size: 16,
+                  color: AppColors.goldLight,
+                ),
+                const SizedBox(width: 7),
                 Expanded(
-                  flex: 2,
-                  child: TextField(
-                    controller: _exprCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Expresión',
-                      hintText: '2d6+3',
+                  child: Text(
+                    'TIRADOR COMÚN EN VIVO',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          color: AppColors.parchmentLight,
+                          fontSize: 12.5,
+                          letterSpacing: 1.1,
+                          fontWeight: FontWeight.bold,
+                        ),
+                  ),
+                ),
+                if (user != null)
+                  TextButton.icon(
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.goldLight,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    onPressed: () async {
+                      await repo.clearRolls(campaign.id);
+                    },
+                    icon: const Icon(Icons.delete_sweep_outlined, size: 16),
+                    label: const Text(
+                      'Resetear',
+                      style: TextStyle(fontSize: 11.5),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  flex: 3,
-                  child: TextField(
-                    controller: _labelCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Motivo',
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                ElevatedButton(
-                  onPressed: () => _broadcastDie(
-                    campaign,
-                    user,
-                    label: _labelCtrl.text.trim().isEmpty
-                        ? 'Tirada'
-                        : _labelCtrl.text.trim(),
-                    expression: _exprCtrl.text.trim(),
-                  ),
-                  child: const Text('Tirar'),
-                ),
               ],
             ),
-            const Divider(height: 20),
-          ],
-          StreamBuilder<List<SharedRoll>>(
-            stream: repo.watchRolls(campaign.id),
-            builder: (context, snap) {
-              final rolls = snap.data ?? const [];
-              if (rolls.isEmpty) {
-                return const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 16),
-                  child: Text(
-                    'Aún no hay tiradas en esta mesa. ¡Tira un dado para que todos lo vean!',
-                    textAlign: TextAlign.center,
+          ),
+          if (user != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 10, 10, 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // 1. Seleccionar dado primero
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: quickDice.map((d) {
+                      final selected = _selectedDie == d;
+                      return ChoiceChip(
+                        selected: selected,
+                        visualDensity: VisualDensity.compact,
+                        selectedColor: AppColors.terracotta,
+                        labelStyle: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                          color: selected
+                              ? AppColors.parchmentLight
+                              : AppColors.inkDark,
+                        ),
+                        label: Text(d),
+                        onSelected: (_) {
+                          setState(() {
+                            _selectedDie = d;
+                            _exprCtrl.text = d;
+                          });
+                        },
+                      );
+                    }).toList(),
                   ),
-                );
-              }
-
-              return ListView.separated(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: rolls.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 6),
-                itemBuilder: (_, i) {
-                  final r = rolls[i];
-                  return Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.parchmentBg,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: r.isCrit
-                            ? AppColors.hpGreen
-                            : (r.isFumble
-                                ? AppColors.crimsonWax
-                                : AppColors.parchmentBorder),
+                  const SizedBox(height: 8),
+                  // 2. Expresión, motivo y botón Tirar
+                  Row(
+                    children: [
+                      Expanded(
+                        flex: 2,
+                        child: TextField(
+                          controller: _exprCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Dado / Expr.',
+                            hintText: '1d20+3',
+                            isDense: true,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        flex: 3,
+                        child: TextField(
+                          controller: _labelCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Motivo',
+                            isDense: true,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.crimsonWax,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                        ),
+                        onPressed: () => _broadcastDie(
+                          campaign,
+                          user,
+                          label: _labelCtrl.text.trim().isEmpty
+                              ? 'Tirada'
+                              : _labelCtrl.text.trim(),
+                          expression: _exprCtrl.text.trim().isEmpty
+                              ? _selectedDie
+                              : _exprCtrl.text.trim(),
+                        ),
+                        icon: const Icon(Icons.casino_outlined, size: 17),
+                        label: const Text('Tirar'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          const Divider(height: 8),
+          Expanded(
+            flex: expandList ? 1 : 0,
+            child: StreamBuilder<List<SharedRoll>>(
+              stream: repo.watchRolls(campaign.id),
+              builder: (context, snap) {
+                final rolls = snap.data ?? const [];
+                if (rolls.isEmpty) {
+                  return const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Text(
+                        'Sin tiradas aún. Selecciona un dado arriba y pulsa Tirar.',
+                        textAlign: TextAlign.center,
                       ),
                     ),
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.terracottaDark,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            '${r.total}',
-                            style: const TextStyle(
-                              color: AppColors.goldLight,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
+                  );
+                }
+
+                return ListView.separated(
+                  padding: const EdgeInsets.all(10),
+                  itemCount: rolls.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 6),
+                  itemBuilder: (_, i) {
+                    final r = rolls[i];
+                    return Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.parchmentBg,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: r.isCrit
+                              ? AppColors.hpGreen
+                              : (r.isFumble
+                                  ? AppColors.crimsonWax
+                                  : AppColors.parchmentBorder),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.terracottaDark,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              '${r.total}',
+                              style: const TextStyle(
+                                color: AppColors.goldLight,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '${r.characterName} (${r.playerName})',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 12.5,
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${r.characterName} (${r.playerName})',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 12.5,
+                                  ),
                                 ),
-                              ),
-                              Text(
-                                '${r.label} · ${r.expression} ${r.breakdown}'
-                                '${r.isCrit ? ' · ¡CRÍTICO!' : ''}'
-                                '${r.isFumble ? ' · ¡PIFIA!' : ''}',
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ],
+                                Text(
+                                  '${r.label} · ${r.expression} ${r.breakdown}'
+                                  '${r.isCrit ? ' · ¡CRÍTICO!' : ''}'
+                                  '${r.isFumble ? ' · ¡PIFIA!' : ''}',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              );
-            },
+                        ],
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
           ),
         ],
       ),
